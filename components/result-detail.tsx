@@ -57,7 +57,7 @@ export function ResultDetail({ id }: ResultDetailProps) {
         <p className="text-sm font-black text-blush">穿搭结果</p>
         <h1 className="mt-2 text-4xl font-black leading-tight">今天可以这样穿</h1>
         <p className="mt-3 text-sm leading-6 text-white/72 sm:text-base">
-          {describeWeather(result.request.weather)} · {result.request.items.length} 件衣物可用
+          {describeWeather(result.request.weather)} · {result.request.items.length} 件衣物 · {result.request.inspirations?.length || 0} 条灵感
         </p>
       </section>
 

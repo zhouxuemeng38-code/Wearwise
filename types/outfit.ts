@@ -1,7 +1,9 @@
 import type { ClothingItem } from "./clothing";
+import type { BodyProfile } from "./body";
+import type { InspirationPost } from "./inspiration";
 import type { WeatherInput } from "./weather";
 
-export type Scene = "commute" | "date" | "casual" | "school" | "business";
+export type Scene = "commute" | "date" | "casual" | "school" | "business" | "travel" | "photo";
 
 export type Vibe =
   | "clean"
@@ -14,10 +16,13 @@ export type Constraint = "rain-proof" | "walk-friendly" | "warm" | "photo-friend
 
 export type OutfitRequest = {
   items: ClothingItem[];
+  inspirations?: InspirationPost[];
+  bodyProfile?: BodyProfile | null;
   weather: WeatherInput;
   scene: Scene;
   vibe: Vibe;
   constraints: Constraint[];
+  preferenceNote?: string;
 };
 
 export type Outfit = {
@@ -29,6 +34,9 @@ export type Outfit = {
   tip: string;
   weatherFit: string;
   sceneFit: string;
+  bodyFit: string;
+  inspirationFit: string;
+  retrievedInspirationIds: string[];
 };
 
 export type OutfitResult = {

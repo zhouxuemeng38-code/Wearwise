@@ -18,14 +18,25 @@ export function buildOutfitPrompt(request: OutfitRequest) {
 场景：${request.scene}
 感觉：${request.vibe}
 约束：${request.constraints.join(", ") || "无"}
+当次偏好：${request.preferenceNote || "无"}
+身材档案：${request.bodyProfile ? JSON.stringify(request.bodyProfile) : "未填写"}
 可用衣物：
 ${request.items
   .map(
     (item) =>
-      `- ${item.name}｜${item.category}｜${item.color}｜${item.warmth}｜${item.styleTags.join("/")}`
+      `- ${item.id}｜${item.name}｜${item.category}｜${item.color}｜${item.warmth}｜${item.styleTags.join("/")}｜季节:${item.seasonTags?.join("/") || ""}｜廓形:${item.silhouetteTags?.join("/") || ""}`
   )
   .join("\n")}
 
-请输出 JSON，包含 outfits 数组，每套含 title、itemIds、formula、why、tip、weatherFit、sceneFit。
+用户灵感库：
+${(request.inspirations || [])
+  .slice(0, 8)
+  .map(
+    (item) =>
+      `- ${item.id}｜${item.sourcePlatform}｜风格:${item.parsedTags.join("/")}｜颜色:${item.colorTags.join("/")}｜单品:${item.itemTags.join("/")}｜廓形:${item.silhouetteTags.join("/")}｜身材线索:${item.bodyHints.join("/")}`
+  )
+  .join("\n") || "无"}
+
+请输出 JSON，包含 outfits 数组，每套含 title、itemIds、formula、why、tip、weatherFit、sceneFit、bodyFit、inspirationFit、retrievedInspirationIds。
 `;
 }

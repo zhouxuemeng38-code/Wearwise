@@ -1,6 +1,8 @@
 import type {
   ClothingCategory,
   ParsedClothingItem,
+  SeasonTag,
+  SilhouetteTag,
   WarmthLevel
 } from "@/types/clothing";
 
@@ -42,6 +44,11 @@ export function parseClothingFromText(text: string, fallbackName: string): Parse
     category,
     color,
     styleTags,
+    seasonTags: inferSeasonTags(source, warmth),
+    silhouetteTags: inferSilhouetteTags(source, category),
+    metadata: {
+      parser: "local-keyword"
+    },
     warmth
   };
 }
@@ -65,6 +72,30 @@ function inferStyleTags(source: string, category: ClothingCategory, color: strin
   if (category === "shoes") tags.add("实穿");
   if (color === "基础色") tags.add("简洁");
   return Array.from(tags).slice(0, 3).length ? Array.from(tags).slice(0, 3) : ["日常", "百搭"];
+}
+
+function inferSeasonTags(source: string, warmth: WarmthLevel): SeasonTag[] {
+  if (["短袖", "吊带", "亚麻", "凉鞋", "summer"].some((word) => source.includes(word))) {
+    return ["summer"];
+  }
+  if (["大衣", "羽绒", "厚", "毛衣", "wool", "winter"].some((word) => source.includes(word))) {
+    return ["winter", "autumn"];
+  }
+  if (warmth === "medium") return ["spring", "autumn"];
+  return ["all-season"];
+}
+
+function inferSilhouetteTags(source: string, category: ClothingCategory): SilhouetteTag[] {
+  const tags = new Set<SilhouetteTag>();
+  if (["宽松", "oversized", "廓形"].some((word) => source.includes(word))) tags.add("oversized");
+  if (["修身", "紧身", "fitted"].some((word) => source.includes(word))) tags.add("fitted");
+  if (["高腰", "high waist"].some((word) => source.includes(word))) tags.add("high-waist");
+  if (["短款", "cropped"].some((word) => source.includes(word))) tags.add("cropped");
+  if (["长款", "long"].some((word) => source.includes(word))) tags.add("longline");
+  if (["a字", "a-line", "伞裙"].some((word) => source.includes(word))) tags.add("a-line");
+  if (category === "bottom") tags.add("straight");
+  if (!tags.size) tags.add("relaxed");
+  return Array.from(tags).slice(0, 3);
 }
 
 function normalizeName(

@@ -12,7 +12,9 @@ const scenes: Array<{ value: Scene; label: string }> = [
   { value: "date", label: "约会" },
   { value: "casual", label: "休闲" },
   { value: "school", label: "上课" },
-  { value: "business", label: "商务" }
+  { value: "business", label: "商务" },
+  { value: "travel", label: "旅行" },
+  { value: "photo", label: "拍照" }
 ];
 
 export function SceneSelector({ value, onChange }: SceneSelectorProps) {

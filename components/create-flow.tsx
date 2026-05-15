@@ -7,11 +7,13 @@ import { Button } from "@/components/ui/button";
 import { UploadItemsForm } from "@/components/upload-items-form";
 import { VibeSelector } from "@/components/vibe-selector";
 import { WeatherInput } from "@/components/weather-input";
-import { readCloset, saveResult } from "@/lib/db";
+import { readBodyProfile, readCloset, readInspirations, saveResult } from "@/lib/db";
 import { getDefaultWeather } from "@/lib/weather";
+import type { BodyProfile } from "@/types/body";
 import type { ClothingItem } from "@/types/clothing";
+import type { InspirationPost } from "@/types/inspiration";
 import type { Constraint, OutfitResult, Scene, Vibe } from "@/types/outfit";
-import { ArrowRight, Loader2, Shirt, Sparkles } from "lucide-react";
+import { ArrowRight, BookMarked, Loader2, Ruler, Shirt, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,12 +26,17 @@ export function CreateFlow() {
   const [scene, setScene] = useState<Scene>("commute");
   const [vibe, setVibe] = useState<Vibe>("clean");
   const [constraints, setConstraints] = useState<Constraint[]>([]);
+  const [inspirations, setInspirations] = useState<InspirationPost[]>([]);
+  const [bodyProfile, setBodyProfile] = useState<BodyProfile | null>(null);
+  const [preferenceNote, setPreferenceNote] = useState("");
   const [result, setResult] = useState<OutfitResult | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     setItems(readCloset().slice(0, 8));
+    setInspirations(readInspirations());
+    setBodyProfile(readBodyProfile());
   }, []);
 
   const canGenerate = items.length > 0 && !isGenerating;
@@ -49,7 +56,16 @@ export function CreateFlow() {
       const response = await fetch("/api/generate-outfit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items, weather, scene, vibe, constraints })
+        body: JSON.stringify({
+          items,
+          inspirations,
+          bodyProfile,
+          weather,
+          scene,
+          vibe,
+          constraints,
+          preferenceNote
+        })
       });
 
       if (!response.ok) throw new Error("生成失败，请稍后重试");
@@ -74,9 +90,17 @@ export function CreateFlow() {
             </span>
             衣橱有答案
           </Link>
-          <Link href="/closet" className="rounded-full px-4 py-2 text-sm font-semibold text-ink/70 transition hover:bg-paper">
-            衣橱
-          </Link>
+          <nav className="flex items-center gap-1">
+            <Link href="/closet" className="rounded-full px-3 py-2 text-sm font-semibold text-ink/70 transition hover:bg-paper">
+              衣橱
+            </Link>
+            <Link href="/inspirations" className="rounded-full px-3 py-2 text-sm font-semibold text-ink/70 transition hover:bg-paper">
+              灵感库
+            </Link>
+            <Link href="/body" className="rounded-full px-3 py-2 text-sm font-semibold text-ink/70 transition hover:bg-paper">
+              身材
+            </Link>
+          </nav>
         </div>
       </header>
 
@@ -104,8 +128,8 @@ export function CreateFlow() {
               </p>
               <div className="mt-6 flex flex-wrap gap-2 text-sm font-semibold text-ink/65">
                 <span className="rounded-full bg-fog px-4 py-2">不需要完整衣橱</span>
-                <span className="rounded-full bg-fog px-4 py-2">不做穿搭评分</span>
-                <span className="rounded-full bg-fog px-4 py-2">每次自动沉淀</span>
+                <span className="rounded-full bg-fog px-4 py-2">吸收收藏审美</span>
+                <span className="rounded-full bg-fog px-4 py-2">纳入身材适配</span>
               </div>
             </motion.section>
 
@@ -128,6 +152,15 @@ export function CreateFlow() {
                   <Label>额外约束</Label>
                   <ConstraintSelector value={constraints} onChange={setConstraints} />
                 </div>
+                <label className="space-y-3 text-sm font-black text-ink">
+                  当次附加偏好
+                  <textarea
+                    value={preferenceNote}
+                    onChange={(event) => setPreferenceNote(event.target.value)}
+                    placeholder="例如：今天想更像我收藏的法式松弛风，但要适合走很多路。"
+                    className="min-h-24 w-full resize-none rounded-[24px] border border-cocoa/10 bg-paper px-4 py-4 text-sm font-normal leading-6 outline-none ring-blush/30 placeholder:text-ink/35 focus:ring-4"
+                  />
+                </label>
               </div>
             </Panel>
 
@@ -141,6 +174,7 @@ export function CreateFlow() {
 
           <aside className="space-y-5 lg:sticky lg:top-24">
             <LookbookPreview items={items} />
+            <ProfileStatus inspirations={inspirations} bodyProfile={bodyProfile} />
 
             <div className="rounded-[32px] bg-ink p-5 text-white shadow-note">
               <p className="text-sm font-bold text-blush">生成结果会长这样</p>
@@ -169,6 +203,43 @@ export function CreateFlow() {
         </section>
       </main>
     </div>
+  );
+}
+
+function ProfileStatus({
+  inspirations,
+  bodyProfile
+}: {
+  inspirations: InspirationPost[];
+  bodyProfile: BodyProfile | null;
+}) {
+  return (
+    <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+      <Link
+        href="/inspirations"
+        className="flex items-center gap-4 rounded-[28px] bg-paper p-4 shadow-sm ring-1 ring-cocoa/8 transition hover:bg-rose"
+      >
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-sage text-ink">
+          <BookMarked size={20} />
+        </span>
+        <span>
+          <span className="block text-sm font-black text-ink">灵感库</span>
+          <span className="mt-1 block text-xs text-ink/55">已导入 {inspirations.length} 条风格偏好</span>
+        </span>
+      </Link>
+      <Link
+        href="/body"
+        className="flex items-center gap-4 rounded-[28px] bg-paper p-4 shadow-sm ring-1 ring-cocoa/8 transition hover:bg-rose"
+      >
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-blush text-ink">
+          <Ruler size={20} />
+        </span>
+        <span>
+          <span className="block text-sm font-black text-ink">身材档案</span>
+          <span className="mt-1 block text-xs text-ink/55">{bodyProfile ? "已填写，会用于适配解释" : "未填写，推荐偏通用"}</span>
+        </span>
+      </Link>
+    </section>
   );
 }
 

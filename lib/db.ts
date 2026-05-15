@@ -1,8 +1,12 @@
 import type { ClothingItem } from "@/types/clothing";
+import type { BodyProfile } from "@/types/body";
+import type { InspirationPost } from "@/types/inspiration";
 import type { OutfitResult } from "@/types/outfit";
 
 export const storageKeys = {
   closet: "outfit-ai:closet",
+  inspirations: "outfit-ai:inspirations",
+  bodyProfile: "outfit-ai:body-profile",
   results: "outfit-ai:results"
 };
 
@@ -14,6 +18,26 @@ export function readCloset(): ClothingItem[] {
 export function saveCloset(items: ClothingItem[]) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(storageKeys.closet, JSON.stringify(items));
+}
+
+export function readInspirations(): InspirationPost[] {
+  if (typeof window === "undefined") return [];
+  return readJson<InspirationPost[]>(storageKeys.inspirations, []);
+}
+
+export function saveInspirations(items: InspirationPost[]) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(storageKeys.inspirations, JSON.stringify(items));
+}
+
+export function readBodyProfile(): BodyProfile | null {
+  if (typeof window === "undefined") return null;
+  return readJson<BodyProfile | null>(storageKeys.bodyProfile, null);
+}
+
+export function saveBodyProfile(profile: BodyProfile) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(storageKeys.bodyProfile, JSON.stringify(profile));
 }
 
 export function readResults(): OutfitResult[] {

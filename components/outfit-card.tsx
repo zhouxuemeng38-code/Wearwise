@@ -43,6 +43,10 @@ export function OutfitCard({ outfit, index }: OutfitCardProps) {
           <NoteLine label="天气" text={outfit.weatherFit} />
           <NoteLine label="场景" text={outfit.sceneFit} />
         </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <NoteLine label="身材适配" text={outfit.bodyFit} />
+          <NoteLine label="灵感关联" text={outfit.inspirationFit} />
+        </div>
         <div className="rounded-[22px] bg-rose px-4 py-3 text-ink/76">
           <strong className="block text-sm text-cocoa">出门前小提醒</strong>
           <span className="mt-1 block">{outfit.tip}</span>

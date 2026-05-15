@@ -1,4 +1,5 @@
 import { buildOutfitPrompt, outfitGeneratorSystemPrompt } from "@/lib/prompts";
+import { getBodyFitAdvice } from "@/lib/body-profile";
 import type { ClothingItem } from "@/types/clothing";
 import type { Outfit, OutfitRequest } from "@/types/outfit";
 import { createId } from "./utils";
@@ -12,6 +13,9 @@ type AiOutfitResponse = {
     tip: string;
     weatherFit: string;
     sceneFit: string;
+    bodyFit: string;
+    inspirationFit: string;
+    retrievedInspirationIds: string[];
   }>;
 };
 
@@ -69,7 +73,10 @@ async function generateWithOpenAI(request: OutfitRequest): Promise<Outfit[]> {
       why: outfit.why,
       tip: outfit.tip,
       weatherFit: outfit.weatherFit,
-      sceneFit: outfit.sceneFit
+      sceneFit: outfit.sceneFit,
+      bodyFit: outfit.bodyFit,
+      inspirationFit: outfit.inspirationFit,
+      retrievedInspirationIds: outfit.retrievedInspirationIds || []
     }))
     .filter((outfit) => outfit.items.length > 0);
 }
@@ -78,6 +85,7 @@ function generateFallbackOutfits(request: OutfitRequest): Outfit[] {
   const byCategory = groupByCategory(request.items);
   const needsWarmth = request.weather.temperature <= 16 || request.constraints.includes("warm");
   const needsRain = request.weather.condition === "rainy" || request.constraints.includes("rain-proof");
+  const inspirations = retrieveInspirations(request);
 
   const formulas: Array<{ title: string; pick: ClothingItem[]; emphasis: string }> = [
     {
@@ -129,7 +137,10 @@ function generateFallbackOutfits(request: OutfitRequest): Outfit[] {
         ? "有雨时把易脏的浅色鞋换成深色或防滑鞋，包里带伞。"
         : "出门前照镜子看上下身颜色比例，若颜色超过 3 个，优先拿掉一个配饰。",
       weatherFit: getWeatherFit(request, needsWarmth),
-      sceneFit: getSceneFit(request.scene)
+      sceneFit: getSceneFit(request.scene),
+      bodyFit: getBodyFitAdvice(request.bodyProfile),
+      inspirationFit: getInspirationFit(inspirations, request.vibe),
+      retrievedInspirationIds: inspirations.map((item) => item.id)
     };
   });
 }
@@ -151,6 +162,41 @@ function choose(items: ClothingItem[] = [], preferredTags: string[] = []) {
     items.find((item) => preferredTags.some((tag) => item.styleTags.includes(tag))) ||
     items[0]
   );
+}
+
+function retrieveInspirations(request: OutfitRequest) {
+  const inspirations = request.inspirations || [];
+  if (!inspirations.length) return [];
+
+  const queryTags = new Set<string>([
+    request.vibe,
+    request.scene,
+    ...request.constraints,
+    ...(request.preferenceNote || "").split(/\s+/)
+  ]);
+
+  return inspirations
+    .map((item) => {
+      const haystack = [
+        ...item.parsedTags,
+        ...item.colorTags,
+        ...item.itemTags,
+        ...item.silhouetteTags,
+        ...item.sceneTags,
+        ...item.bodyHints,
+        item.rawText
+      ]
+        .join(" ")
+        .toLowerCase();
+      const score = Array.from(queryTags).reduce(
+        (sum, tag) => sum + (tag && haystack.includes(tag.toLowerCase()) ? 1 : 0),
+        0
+      );
+      return { item, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map(({ item }) => item);
 }
 
 function compact<T>(items: Array<T | undefined>) {
@@ -184,7 +230,27 @@ function getSceneFit(scene: OutfitRequest["scene"]) {
     date: "适合约会，保留一点柔和或精致感。",
     casual: "适合休闲出门，舒服优先但不松散。",
     school: "适合上课或校园场景，轻便自然。",
-    business: "适合轻商务，颜色和线条都更收敛。"
+    business: "适合轻商务，颜色和线条都更收敛。",
+    travel: "适合旅行，优先好走、耐折腾和照片里有层次。",
+    photo: "适合拍照，保留一个视觉重点，其他单品做陪衬。"
   };
   return sceneMap[scene];
+}
+
+function getInspirationFit(inspirations: NonNullable<OutfitRequest["inspirations"]>, vibe: OutfitRequest["vibe"]) {
+  if (!inspirations.length) {
+    return "暂未导入灵感内容，这套先按当前选择的感觉和衣橱单品生成。";
+  }
+
+  const tags = Array.from(
+    new Set(inspirations.flatMap((item) => [...item.parsedTags, ...item.colorTags, ...item.silhouetteTags]))
+  ).slice(0, 5);
+  const vibeLabel: Record<OutfitRequest["vibe"], string> = {
+    clean: "干净",
+    gentle: "温柔",
+    smart: "利落",
+    relaxed: "松弛",
+    "slightly-cool": "酷一点"
+  };
+  return `参考了你灵感库里的 ${tags.join("、")} 倾向，并收敛到今天想要的${vibeLabel[vibe]}感觉。`;
 }
