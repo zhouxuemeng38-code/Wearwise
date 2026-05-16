@@ -20,46 +20,49 @@ type AiOutfitResponse = {
 };
 
 export async function generateOutfits(request: OutfitRequest): Promise<Outfit[]> {
-  if (process.env.OPENAI_API_KEY) {
+  if (process.env.OPENROUTER_API_KEY) {
     try {
-      const aiResult = await generateWithOpenAI(request);
+      const aiResult = await generateWithOpenRouter(request);
       if (aiResult.length) return aiResult;
     } catch (error) {
-      console.error("OpenAI outfit generation failed, using fallback.", error);
+      console.error("OpenRouter outfit generation failed, using fallback.", error);
     }
   }
 
   return generateFallbackOutfits(request);
 }
 
-async function generateWithOpenAI(request: OutfitRequest): Promise<Outfit[]> {
-  const response = await fetch("https://api.openai.com/v1/responses", {
+async function generateWithOpenRouter(request: OutfitRequest): Promise<Outfit[]> {
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-      "Content-Type": "application/json"
+      Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": process.env.OPENROUTER_SITE_URL || "http://localhost:3000",
+      "X-Title": process.env.OPENROUTER_APP_NAME || "Wearwise"
     },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
-      input: [
-        { role: "system", content: outfitGeneratorSystemPrompt },
+      model: process.env.OPENROUTER_MODEL || "qwen/qwen3.6-plus",
+      messages: [
+        {
+          role: "system",
+          content: `${outfitGeneratorSystemPrompt}\n只能输出合法 JSON，不要输出 Markdown。`
+        },
         { role: "user", content: buildOutfitPrompt(request) }
       ],
-      text: {
-        format: {
-          type: "json_object"
-        }
-      }
+      response_format: { type: "json_object" },
+      temperature: 0.55
     })
   });
 
   if (!response.ok) {
-    throw new Error(`OpenAI request failed: ${response.status}`);
+    const detail = await response.text();
+    throw new Error(`OpenRouter request failed: ${response.status} ${detail}`);
   }
 
   const data = await response.json();
-  const text = data.output_text || data.output?.[0]?.content?.[0]?.text || "{}";
-  const parsed = JSON.parse(text) as AiOutfitResponse;
+  const text = data.choices?.[0]?.message?.content || "{}";
+  const parsed = parseAiJson(text);
 
   return (parsed.outfits || [])
     .slice(0, 3)
@@ -79,6 +82,16 @@ async function generateWithOpenAI(request: OutfitRequest): Promise<Outfit[]> {
       retrievedInspirationIds: outfit.retrievedInspirationIds || []
     }))
     .filter((outfit) => outfit.items.length > 0);
+}
+
+function parseAiJson(text: string): AiOutfitResponse {
+  try {
+    return JSON.parse(text) as AiOutfitResponse;
+  } catch {
+    const match = text.match(/\{[\s\S]*\}/);
+    if (!match) return {};
+    return JSON.parse(match[0]) as AiOutfitResponse;
+  }
 }
 
 function generateFallbackOutfits(request: OutfitRequest): Outfit[] {
